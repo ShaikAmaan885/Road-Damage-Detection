@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+
+{% block title %}Command Center &bull; ROADGUARD AI Field Intelligence{% endblock %}
+{% block breadcrumb %}COMMAND CENTER{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="page-header">
+    <div>
+        <h1 class="page-header-title">Command Center</h1>
+        <p class="page-header-sub">Operational roadway surveillance, defect telemetry, and pavement condition metrics.</p>
+    </div>
+    <div class="page-header-actions" style="display: flex; gap: 0.5rem;">
+        <a href="/analysis" class="btn btn-primary btn-sm">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>New Inspection</span>
+        </a>
+        <a href="/dashboard" class="btn btn-secondary btn-sm">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>Analytics</span>
+        </a>
+    </div>
+</div>
+
+<!-- Model Notice Card if Custom Weights are Missing -->
+{% if sys_status and not sys_status.inference_enabled %}
+<div class="model-warning-card" style="margin-bottom: 1.5rem;">
+    <div class="model-warning-icon">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </div>
+    <div style="flex: 1;">
+        <h4 style="color: var(--accent-primary); font-size: 0.98rem; margin-bottom: 0.25rem;">
+            CUSTOM ROAD-DAMAGE MODEL NOT INSTALLED
+        </h4>
+        <p style="color: var(--text-secondary); font-size: 0.88rem; line-height: 1.5;">
+            Road-damage inference is disabled. Fine-tuned RDD2022 weights are required to identify potholes and cracks.
+            Place weights in <code>models/best.pt</code> to enable real-time detection.
+        </p>
+    </div>
+    <button class="btn btn-outline btn-sm" onclick="openSystemModal()" style="align-self: center;">
+        View Diagnostics
+    </button>
+</div>
+{% endif %}
+
+<!-- Quick Inspection Launch Strip -->
+<div class="quick-launch-grid" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+    <a href="/analysis#image" class="kpi-card" style="text-decoration: none; color: inherit; padding: 1.15rem 1.25rem; flex-direction: row; align-items: center; gap: 1rem;">
+        <div style="width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--surface-secondary); display: flex; align-items: center; justify-content: center; color: var(--accent-orange); flex-shrink: 0;">
+            <svg class="icon icon-md" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        </div>
+        <div>
+            <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">Image Analysis</div>
+            <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 0.15rem;">Inspect pavement photos for surface cracks & potholes</div>
+        </div>
+    </a>
+    <a href="/analysis#video" class="kpi-card" style="text-decoration: none; color: inherit; padding: 1.15rem 1.25rem; flex-direction: row; align-items: center; gap: 1rem;">
+        <div style="width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--surface-secondary); display: flex; align-items: center; justify-content: center; color: var(--accent-orange); flex-shrink: 0;">
+            <svg class="icon icon-md" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+        </div>
+        <div>
+            <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">Dashcam Video</div>
+            <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 0.15rem;">Multi-frame tracking & deduplicated defect counts</div>
+        </div>
+    </a>
+    <a href="/analysis#camera" class="kpi-card" style="text-decoration: none; color: inherit; padding: 1.15rem 1.25rem; flex-direction: row; align-items: center; gap: 1rem;">
+        <div style="width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--surface-secondary); display: flex; align-items: center; justify-content: center; color: var(--accent-orange); flex-shrink: 0;">
+            <svg class="icon icon-md" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        </div>
+        <div>
+            <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">Live Camera Feed</div>
+            <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 0.15rem;">Real-time dashcam WebRTC inference stream</div>
+        </div>
+    </a>
+</div>
+
+<!-- ========================================================================
+     KEY DEFECT TELEMETRY & HAZARD TIERS
+     ======================================================================== -->
+<section class="kpi-grid" style="margin-bottom: 1.5rem;">
+    <!-- Hero KPI: Total Tracked Road Defects -->
+    <div class="kpi-card kpi-hero">
+        <div class="kpi-header">
+            <span class="kpi-label">TOTAL TRACKED DEFECTS</span>
+            <span class="badge badge-orange">DEDUPLICATED</span>
+        </div>
+        <div class="kpi-value" id="statTotalDefects">{{ stats.total_defects or 0 }}</div>
+        <div class="kpi-footer">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <span>Avg Confidence: <strong>{{ "%.1f"|format((stats.overall_avg_confidence or 0.0) * 100) }}%</strong></span>
+        </div>
+    </div>
+
+    <!-- Critical Hazards Tile -->
+    <div class="kpi-card kpi-critical">
+        <div class="kpi-header">
+            <span class="kpi-label">CRITICAL HAZARDS</span>
+            <span class="badge badge-critical">IMMEDIATE</span>
+        </div>
+        <div class="kpi-value" id="statCritical">{{ stats.critical_defects or 0 }}</div>
+        <div class="kpi-footer text-critical">
+            <span>Severe craters / tyre damage risk</span>
+        </div>
+    </div>
+
+    <!-- High Risk Tile -->
+    <div class="kpi-card kpi-high">
+        <div class="kpi-header">
+            <span class="kpi-label">HIGH SEVERITY</span>
+            <span class="badge badge-high">&le; 7 DAYS</span>
+        </div>
+        <div class="kpi-value" id="statHigh">{{ stats.high_defects or 0 }}</div>
+        <div class="kpi-footer">
+            <span>Alligator & deep fractures</span>
+        </div>
+    </div>
+
+    <!-- Moderate Distress Tile -->
+    <div class="kpi-card kpi-moderate">
+        <div class="kpi-header">
+            <span class="kpi-label">MODERATE</span>
+            <span class="badge badge-moderate">ROUTINE</span>
+        </div>
+        <div class="kpi-value" id="statModerate">{{ stats.moderate_defects or 0 }}</div>
+        <div class="kpi-footer">
+            <span>Transverse thermal cracks</span>
+        </div>
+    </div>
+
+    <!-- Low Early Distress Tile -->
+    <div class="kpi-card kpi-low">
+        <div class="kpi-header">
+            <span class="kpi-label">LOW SEVERITY</span>
+            <span class="badge badge-low">MONITOR</span>
+        </div>
+        <div class="kpi-value" id="statLow">{{ stats.low_defects or 0 }}</div>
+        <div class="kpi-footer">
+            <span>Superficial surface wear</span>
+        </div>
+    </div>
+</section>
+
+<!-- ========================================================================
+     ANALYTICS PREVIEW
+     ======================================================================== -->
+<section class="analytics-grid" style="margin-bottom: 1.5rem;">
+    <!-- Panel 1: Road Damage Composition Breakdown -->
+    <div class="chart-card">
+        <div class="chart-header">
+            <div>
+                <h3 class="card-title">Damage Category Composition</h3>
+                <span class="card-subtitle">Distribution across validated damage taxonomy</span>
+            </div>
+            <span class="badge">{{ stats.total_defects or 0 }} Total</span>
+        </div>
+        <div class="chart-body">
+            {% if stats.total_defects and stats.total_defects > 0 %}
+            <div class="dist-bar-list">
+                <!-- D40 Pothole -->
+                {% set d40_pct = ((stats.class_distribution.D40 or 0) / stats.total_defects * 100)|round(1) if stats.total_defects > 0 else 0 %}
+                <div class="dist-bar-item">
+                    <div class="dist-bar-meta">
+                        <span>D40 &bull; Potholes</span>
+                        <span class="font-mono">{{ stats.class_distribution.D40 or 0 }} ({{ d40_pct }}%)</span>
+                    </div>
+                    <div class="dist-bar-track">
+                        <div class="dist-bar-fill" style="width: {{ d40_pct }}%; background-color: var(--sev-critical);"></div>
+                    </div>
+                </div>
+
+                <!-- D20 Alligator Crack -->
+                {% set d20_pct = ((stats.class_distribution.D20 or 0) / stats.total_defects * 100)|round(1) if stats.total_defects > 0 else 0 %}
+                <div class="dist-bar-item">
+                    <div class="dist-bar-meta">
+                        <span>D20 &bull; Alligator Crack</span>
+                        <span class="font-mono">{{ stats.class_distribution.D20 or 0 }} ({{ d20_pct }}%)</span>
+                    </div>
+                    <div class="dist-bar-track">
+                        <div class="dist-bar-fill" style="width: {{ d20_pct }}%; background-color: var(--sev-high);"></div>
+                    </div>
+                </div>
+
+                <!-- D10 Transverse Crack -->
+                {% set d10_pct = ((stats.class_distribution.D10 or 0) / stats.total_defects * 100)|round(1) if stats.total_defects > 0 else 0 %}
+                <div class="dist-bar-item">
+                    <div class="dist-bar-meta">
+                        <span>D10 &bull; Transverse Crack</span>
+                        <span class="font-mono">{{ stats.class_distribution.D10 or 0 }} ({{ d10_pct }}%)</span>
+                    </div>
+                    <div class="dist-bar-track">
+                        <div class="dist-bar-fill" style="width: {{ d10_pct }}%; background-color: var(--sev-moderate);"></div>
+                    </div>
+                </div>
+
+                <!-- D00 Longitudinal Crack -->
+                {% set d00_pct = ((stats.class_distribution.D00 or 0) / stats.total_defects * 100)|round(1) if stats.total_defects > 0 else 0 %}
+                <div class="dist-bar-item">
+                    <div class="dist-bar-meta">
+                        <span>D00 &bull; Longitudinal Crack</span>
+                        <span class="font-mono">{{ stats.class_distribution.D00 or 0 }} ({{ d00_pct }}%)</span>
+                    </div>
+                    <div class="dist-bar-track">
+                        <div class="dist-bar-fill" style="width: {{ d00_pct }}%; background-color: var(--sev-low);"></div>
+                    </div>
+                </div>
+
+                <!-- OTHER Surface Corruption -->
+                {% set other_pct = ((stats.class_distribution.OTHER or 0) / stats.total_defects * 100)|round(1) if stats.total_defects > 0 else 0 %}
+                <div class="dist-bar-item">
+                    <div class="dist-bar-meta">
+                        <span>OTHER &bull; Surface Corruption</span>
+                        <span class="font-mono">{{ stats.class_distribution.OTHER or 0 }} ({{ other_pct }}%)</span>
+                    </div>
+                    <div class="dist-bar-track">
+                        <div class="dist-bar-fill" style="width: {{ other_pct }}%; background-color: #777D75;"></div>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-state-icon">
+                    <svg class="icon icon-lg" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                </div>
+                <div class="empty-state-title">No inspection data yet</div>
+                <div class="empty-state-desc">Upload road images or dashcam videos in the Analysis Studio to build your infrastructure defect profile.</div>
+                <a href="/analysis" class="btn btn-primary btn-sm" style="margin-top: 0.5rem;">Launch Studio</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Panel 2: Visual Hazard Severity Breakdown -->
+    <div class="chart-card">
+        <div class="chart-header">
+            <div>
+                <h3 class="card-title">Visual Pavement Hazard Distribution</h3>
+                <span class="card-subtitle">Empirical risk tiers across roadway observations</span>
+            </div>
+            <span class="badge badge-orange">S &isin; [5, 100]</span>
+        </div>
+        <div class="chart-body">
+            {% if stats.total_defects and stats.total_defects > 0 %}
+            <div style="position: relative; height: 240px; display: flex; align-items: center; justify-content: center;">
+                <canvas id="homeSeverityChart"></canvas>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-state-icon">
+                    <svg class="icon icon-lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                </div>
+                <div class="empty-state-title">Hazard metrics pending</div>
+                <div class="empty-state-desc">Hazard scores are calculated dynamically from detected pixel area, perspective road proximity, and temporal persistence.</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<!-- ========================================================================
+     RECENT INSPECTIONS REGISTRY
+     ======================================================================== -->
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3 class="card-title">Recent Roadway Inspections</h3>
+            <span class="card-subtitle">Verified inspection sessions recorded in SQLite repository</span>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+            <a href="/history" class="btn btn-secondary btn-sm">Full History</a>
+            <a href="/analysis" class="btn btn-primary btn-sm">New Inspection</a>
+        </div>
+    </div>
+
+    <div class="table-container" style="border: none; border-radius: 0; box-shadow: none;">
+        {% if recent and recent|length > 0 %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Analysis ID</th>
+                    <th>Date & Time</th>
+                    <th>Type</th>
+                    <th>Source Media</th>
+                    <th>Unique Defects</th>
+                    <th>Peak Severity</th>
+                    <th>Avg Confidence</th>
+                    <th style="text-align: right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in recent %}
+                <tr>
+                    <td>
+                        <a href="/results/{{ item.id }}" style="color: var(--accent-primary); font-family: var(--font-mono); font-weight: 600; text-decoration: none;">
+                            {{ item.id }}
+                        </a>
+                        {% if item.is_demo %}
+                        <span class="badge" style="font-size: 0.65rem; padding: 0.1rem 0.35rem; margin-left: 0.35rem;">DEMO</span>
+                        {% endif %}
+                    </td>
+                    <td class="font-mono text-sm">{{ item.created_at|datetime_format }}</td>
+                    <td>
+                        <span class="badge {% if item.media_type == 'video' %}badge-orange{% else %}badge-dark{% endif %}">
+                            {{ item.media_type|upper }}
+                        </span>
+                    </td>
+                    <td style="max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{ item.filename }}">
+                        {{ item.filename }}
+                    </td>
+                    <td>
+                        <strong class="font-mono">{{ item.unique_defects or item.total_defects or 0 }}</strong>
+                    </td>
+                    <td>
+                        {% if item.max_severity_level == 'CRITICAL' %}
+                            <span class="badge badge-critical">CRITICAL [{{ "%.0f"|format(item.max_severity_score or 0) }}]</span>
+                        {% elif item.max_severity_level == 'HIGH' %}
+                            <span class="badge badge-high">HIGH [{{ "%.0f"|format(item.max_severity_score or 0) }}]</span>
+                        {% elif item.max_severity_level == 'MODERATE' %}
+                            <span class="badge badge-moderate">MODERATE [{{ "%.0f"|format(item.max_severity_score or 0) }}]</span>
+                        {% elif item.max_severity_level == 'LOW' %}
+                            <span class="badge badge-low">LOW [{{ "%.0f"|format(item.max_severity_score or 0) }}]</span>
+                        {% else %}
+                            <span class="badge">CLEAN</span>
+                        {% endif %}
+                    </td>
+                    <td class="font-mono text-sm">
+                        {{ "%.1f"|format((item.avg_confidence or 0.0) * 100) }}%
+                    </td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <a href="/results/{{ item.id }}" class="btn btn-secondary btn-sm" title="View Inspection Details">
+                            View
+                        </a>
+                        <a href="/api/reports/download/{{ item.id }}/pdf" class="btn btn-outline btn-sm" title="Download Official PDF Report">
+                            PDF
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-state-icon">
+                <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <div class="empty-state-title">No roadway analyses found</div>
+            <div class="empty-state-desc">Upload a road dashcam video or inspection image to generate your first road condition report.</div>
+            <a href="/analysis" class="btn btn-primary btn-sm" style="margin-top: 0.5rem;">Perform First Inspection</a>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if stats.total_defects and stats.total_defects > 0 %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const ctx = document.getElementById("homeSeverityChart");
+        if (ctx) {
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Critical (80-100)', 'High (60-79)', 'Moderate (30-59)', 'Low (0-29)'],
+                    datasets: [{
+                        data: [
+                            {{ stats.critical_defects or 0 }},
+                            {{ stats.high_defects or 0 }},
+                            {{ stats.moderate_defects or 0 }},
+                            {{ stats.low_defects or 0 }}
+                        ],
+                        backgroundColor: ['#D94738', '#E97932', '#E4B83F', '#3B966A'],
+                        borderWidth: 2,
+                        borderColor: '#FFFFFF',
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                font: { family: 'Inter', size: 12 },
+                                color: '#575D54',
+                                boxWidth: 12,
+                                padding: 14
+                            }
+                        }
+                    },
+                    cutout: '68%'
+                }
+            });
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

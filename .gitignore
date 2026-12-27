@@ -1,0 +1,38 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Pytest & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local database files & journals
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Transient media artifacts
+uploads/*
+!uploads/.gitkeep
+outputs/*
+!outputs/.gitkeep
+reports/*
+!reports/.gitkeep
+!reports/sample_report.*
+!reports/hardware_benchmark.*
+!reports/model_evaluation.*
+
+# IDEs
+.vscode/
+.idea/
+
+# Archives
+RoadGuard-AI-Final-Submission.zip
+
+# Legacy artifacts
+static - Copy/

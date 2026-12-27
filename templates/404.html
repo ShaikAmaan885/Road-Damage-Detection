@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}404 &bull; Resource Not Found &bull; ROADGUARD AI{% endblock %}
+{% block breadcrumb %}404 NOT FOUND{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 580px; margin: 4rem auto; text-align: center;">
+    <div class="empty-state">
+        <div class="empty-state-icon">
+            <svg class="icon icon-lg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </div>
+        <div class="empty-state-title">Endpoint Not Found</div>
+        <div class="empty-state-desc">{{ message or "The requested application route or inspection record could not be located in the system registry." }}</div>
+        <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
+            <a href="/" class="btn btn-primary">Return to Command Center</a>
+            <a href="/analysis" class="btn btn-secondary">New Inspection</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
